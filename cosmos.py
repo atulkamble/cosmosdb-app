@@ -6,23 +6,31 @@ from azure.identity import DefaultAzureCredential
 import json
 import os
 
+_client = None
+
+
+def getClient():
+    global _client
+    if _client is None:
+        connection_string = os.getenv(
+            "CONFIGURATION__AZURECOSMOSDB__CONNECTIONSTRING"
+        ) or os.getenv("COSMOS_CONNECTION_STRING")
+        if not connection_string:
+            raise RuntimeError(
+                "Set CONFIGURATION__AZURECOSMOSDB__CONNECTIONSTRING or "
+                "COSMOS_CONNECTION_STRING to your Azure Cosmos DB connection string."
+            )
+        _client = CosmosClient.from_connection_string(connection_string)
+    return _client
+
+
 def getLastRequestCharge(c):
     return c.client_connection.last_response_headers["x-ms-request-charge"]
 
 
 def runDemo(writeOutput):
     load_dotenv()
-
-    connectionString = os.getenv(
-        "CONFIGURATION__AZURECOSMOSDB__CONNECTIONSTRING"
-    ) or os.getenv("COSMOS_CONNECTION_STRING")
-    if not connectionString:
-        raise RuntimeError(
-            "Set CONFIGURATION__AZURECOSMOSDB__CONNECTIONSTRING or "
-            "COSMOS_CONNECTION_STRING to your Azure Cosmos DB connection string."
-        )
-
-    client = CosmosClient.from_connection_string("Connection-String")
+    client = getClient()
 
     databaseName = os.getenv("CONFIGURATION__AZURECOSMOSDB__DATABASENAME", "cosmicworks")
     database = client.get_database_client(databaseName)

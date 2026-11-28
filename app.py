@@ -21,11 +21,15 @@ def index():
 
 @socket.on("start", namespace="/cosmos-db-nosql")
 def start(data):
-    emitOutput("Current Status:\tStarting...")
+    emit("run_status", {"status": "running"})
+    emitOutput("Starting Cosmos DB demo...")
     try:
         runDemo(emitOutput)
     except Exception as error:
         emitOutput(f"Error:\t{error}")
+        emit("run_status", {"status": "error"})
+    else:
+        emit("run_status", {"status": "complete"})
 
 
 def emitOutput(message, isCode=False):

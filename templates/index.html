@@ -7,46 +7,130 @@
             transports: ['websocket', 'polling']
         });
 
-        socket.on('connect', function() {});
-        socket.on('new_message', function(data) {
-            console.dir(data.message);
-            $('#console').append(`${data.message}\n`);
-        })
+        var $console = $('#console');
+        var $runButton = $('#runAgainButton');
+        var $status = $('#runStatus');
+        var $statusText = $('#runStatusText');
+        var demoStarted = false;
 
-        socket.emit('start', {});
+        function setStatus(status) {
+            $status.removeClass('running complete error');
+            $status.addClass(status);
+            if (status === 'running') {
+                $statusText.text('Demo in progress');
+                $runButton.prop('disabled', true).addClass('is-running');
+            } else if (status === 'complete') {
+                $statusText.text('Demo completed');
+                $runButton.prop('disabled', false).removeClass('is-running');
+            } else if (status === 'error') {
+                $statusText.text('Demo encountered an error');
+                $runButton.prop('disabled', false).removeClass('is-running');
+            }
+        }
+
+        socket.on('connect', function() {
+            $('#connectionStatus').removeClass('offline').addClass('online').text('Connected');
+            if (!demoStarted) {
+                demoStarted = true;
+                setStatus('running');
+                socket.emit('start', {});
+            }
+        });
+        socket.on('disconnect', function() {
+            $('#connectionStatus').removeClass('online').addClass('offline').text('Disconnected');
+        });
+        socket.on('new_message', function(data) {
+            if (data.code) {
+                var $pre = $('<pre class="console-json"></pre>');
+                $pre.text(data.message);
+                $console.append($pre);
+            } else {
+                var $line = $('<div class="console-line"></div>');
+                $line.text(data.message);
+                $console.append($line);
+            }
+            $console.scrollTop($console[0].scrollHeight);
+        });
+        socket.on('run_status', function(data) {
+            setStatus(data.status);
+        });
 
         $('#runAgainButton').click(function() {
-            $('#console').empty();
+            if ($runButton.prop('disabled')) return;
+            $console.empty();
             socket.emit('start', {});
-        })
+        });
     });
 </script>
 {% endblock %}
 
 {% block content %}
-<pre id="console" class="bg-light text-dark fw-light font-monospace mt-5 p-2">
-</pre>
+<div class="page-shell">
+    <section class="hero">
+        <div class="hero-copy">
+            <div class="eyebrow"><span></span> Developer sample</div>
+            <h1>Azure Cosmos DB<br><em>for NoSQL</em></h1>
+            <p>Run the Python quickstart to upsert, read, and query documents in your Cosmos DB container.</p>
+        </div>
+        <div class="hero-actions">
+            <button id="runAgainButton" class="run-button" type="button" disabled>
+                <i class="bi bi-arrow-clockwise"></i>
+                <span>Run demo</span>
+            </button>
+            <div id="runStatus" class="run-status running">
+                <span class="status-dot"></span>
+                <span id="runStatusText">Demo in progress</span>
+            </div>
+        </div>
+    </section>
 
-<section class="d-flex justify-content-center">
-    <div class="list-group py-2">
-    <button id="runAgainButton" class="list-group-item list-group-item-action @(_runAgainEnabled ? "" : "disabled") active" aria-current="true" @onclick="RunAgain">
-        <i class="bi bi-arrow-clockwise me-2"></i>
-        Run again
-    </button>
-    <a href="https://learn.microsoft.com/azure/cosmos-db/nosql/quickstart-python#code-examples" class="list-group-item list-group-item-action" target="_blank">
-        <i class="bi bi-book me-2"></i>
-        Walk through the code for this sample application
-        <small class="ms-1 align-top">            
-            <i class="bi bi-box-arrow-up-right" style="font-size: 0.65rem;"></i>
-        </small>
-    </a>
-    <a href="https://learn.microsoft.com/azure/cosmos-db/nosql/" class="list-group-item list-group-item-action" target="_blank">
-        <i class="bi bi-lightbulb me-2"></i>
-        Learn more about Azure Cosmos DB for NoSQL
-        <small class="ms-1 align-top">            
-            <i class="bi bi-box-arrow-up-right" style="font-size: 0.65rem;"></i>
-        </small>
-    </a>
+    <section class="dashboard">
+        <div class="overview-card">
+            <div class="card-heading">
+                <div>
+                    <p class="section-label">Quickstart output</p>
+                    <h2>Live console</h2>
+                </div>
+                <div class="connection">
+                    <span id="connectionStatus" class="connection-badge offline">Connecting</span>
+                </div>
+            </div>
+            <div id="console" class="console" aria-live="polite"></div>
+        </div>
+
+        <aside class="side-column">
+            <div class="info-card steps-card">
+                <p class="section-label">What this demo does</p>
+                <div class="steps">
+                    <div class="step">
+                        <span class="step-number">1</span>
+                        <div><strong>Upsert documents</strong><small>Create or update surfboard items</small></div>
+                    </div>
+                    <div class="step">
+                        <span class="step-number">2</span>
+                        <div><strong>Read by ID</strong><small>Retrieve an item with a partition key</small></div>
+                    </div>
+                    <div class="step">
+                        <span class="step-number">3</span>
+                        <div><strong>Run a query</strong><small>Find items with a parameterized query</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-card resources-card">
+                <p class="section-label">Keep building</p>
+                <a href="https://learn.microsoft.com/azure/cosmos-db/nosql/quickstart-python#code-examples" target="_blank" rel="noopener">
+                    <span class="resource-icon"><i class="bi bi-code-square"></i></span>
+                    <span><strong>Explore the code</strong><small>See how the sample works</small></span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+                <a href="https://learn.microsoft.com/azure/cosmos-db/nosql/" target="_blank" rel="noopener">
+                    <span class="resource-icon"><i class="bi bi-journal-text"></i></span>
+                    <span><strong>Cosmos DB docs</strong><small>Learn NoSQL concepts</small></span>
+                    <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </aside>
+    </section>
 </div>
-</section>
 {% endblock %}
